@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lí người dùng</title>
+
+    <!-- React CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        padding: 20px;
+        background: #f5f5f5;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        padding: 30px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      h1 {
+        margin-bottom: 20px;
+        color: #333;
+      }
+
+      /* Top Bar */
+      .top-bar {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+        align-items: center;
+      }
+
+      /* Search Bar */
+      .search-bar {
+        flex: 1;
+      }
+
+      .search-bar input {
+        width: 100%;
+        padding: 12px;
+        font-size: 16px;
+        border: 2px solid #ddd;
+        border-radius: 4px;
+      }
+
+      /* Table */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+      }
+
+      th,
+      td {
+        padding: 12px;
+        text-align: left;
+        border: 1px solid #ddd;
+      }
+
+      th {
+        background: #4caf50;
+        color: white;
+        font-weight: bold;
+      }
+
+      tr:nth-child(even) {
+        background: #f9f9f9;
+      }
+
+      tr:hover {
+        background: #f5f5f5;
+      }
+
+      /* Buttons */
+      button {
+        padding: 8px 16px;
+        margin: 4px 4px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        background: #4caf50;
+        color: white;
+      }
+
+      button:hover {
+        background: #45a049;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background: #ccc;
+      }
+
+      button.delete-btn {
+        background: #f44336;
+      }
+
+      button.delete-btn:hover {
+        background: #da190b;
+      }
+
+      button.edit-btn {
+        background: #2196f3;
+      }
+
+      button.edit-btn:hover {
+        background: #0b7dda;
+      }
+
+      /* Pagination */
+      .pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 20px;
+      }
+
+      .pagination select {
+        padding: 8px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+      }
+
+      /* Modal */
+      .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.4);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 999;
+      }
+
+      .modal-content {
+        background: white;
+        width: 400px;
+        max-width: 90%;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.2);
+        animation: fadeIn 0.2s ease-out;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .modal-content h3 {
+        margin-bottom: 15px;
+        font-size: 20px;
+        font-weight: bold;
+      }
+
+      .modal-content label {
+        display: block;
+        margin-top: 10px;
+        margin-bottom: 5px;
+        font-weight: 500;
+      }
+
+      .modal-content input {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 4px;
+        border: 1px solid #ccc;
+        font-size: 14px;
+      }
+
+      .modal-actions {
+        margin-top: 20px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      .modal-actions button {
+        padding: 8px 16px;
+        border-radius: 4px;
+        cursor: pointer;
+        border: none;
+        font-size: 14px;
+      }
+
+      .modal-actions button:first-child {
+        background: #4caf50;
+        color: white;
+      }
+
+      .modal-actions button:first-child:hover {
+        background: #45a049;
+      }
+
+      .modal-actions button:last-child {
+        background: #ccc;
+      }
+
+      .modal-actions button:last-child:hover {
+        background: #bbb;
+      }
+
+      .error {
+        color: #f44336;
+        font-size: 12px;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      // UserModal Component
+      function UserModal({ user, onClose, onSave }) {
+        const [formData, setFormData] = React.useState(
+          user || { name: "", age: "", email: "", address: "" }
+        );
+        const [errors, setErrors] = React.useState({});
+
+        const BASE_URL = "http://localhost:3001/api/users";
+
+        const handleChange = (e) => {
+          const { name, value } = e.target;
+          setFormData((prev) => ({
+            ...prev,
+            [name]: value,
+          }));
+        };
+
+        const validate = () => {
+          const newErrors = {};
+
+          // Validate tên
+          if (!formData.name || formData.name.trim().length < 2) {
+            newErrors.name = "Tên phải có ít nhất 2 ký tự";
+          }
+
+          // Validate tuổi
+          if (formData.age === "" || Number(formData.age) < 0) {
+            newErrors.age = "Tuổi phải >= 0";
+          }
+
+          if (!Number.isInteger(Number(formData.age))) {
+            newErrors.age = "Tuổi phải là số nguyên";
+          }
+
+          // Validate email
+          const emailRegex = /^\S+@\S+\.\S+$/;
+          if (!formData.email || !emailRegex.test(formData.email.trim())) {
+            newErrors.email = "Email không hợp lệ";
+          }
+
+          setErrors(newErrors);
+          return Object.keys(newErrors).length === 0;
+        };
+
+        const handleSubmit = () => {
+          if (!validate()) return;
+
+          // Chuẩn hóa dữ liệu trước khi gửi (loại bỏ khoảng trắng)
+          const payload = {
+            name: formData.name.trim(),
+            age: Number(formData.age),
+            email: formData.email.trim(),
+            address: formData.address ? formData.address.trim() : "",
+          };
+
+          const url = user ? `${BASE_URL}/${user._id}` : BASE_URL;
+          const method = user ? "PUT" : "POST";
+
+          fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+            .then(async (res) => {
+              const data = await res.json();
+
+              // Xử lý lỗi chi tiết theo status code
+              if (!res.ok) {
+                if (res.status === 400) {
+                  throw new Error(
+                    `Lỗi dữ liệu: ${data.error || "Dữ liệu không hợp lệ"}`
+                  );
+                } else if (res.status === 404) {
+                  throw new Error("Không tìm thấy người dùng");
+                } else if (res.status === 500) {
+                  throw new Error(
+                    `Lỗi server: ${data.error || "Vui lòng thử lại sau"}`
+                  );
+                } else {
+                  throw new Error(
+                    `Lỗi ${res.status}: ${data.error || "Đã xảy ra lỗi"}`
+                  );
+                }
+              }
+
+              alert(data.message || "Thành công");
+              onSave(); // gọi fetchUsers + đóng modal
+            })
+            .catch((err) => {
+              console.error("Modal submit error:", err);
+              alert(err.message);
+            });
+        };
+
+        // Click ngoài overlay để đóng
+        const handleOverlayClick = () => {
+          onClose();
+        };
+
+        const handleContentClick = (e) => {
+          e.stopPropagation();
+        };
+
+        return (
+          <div className="modal-overlay" onClick={handleOverlayClick}>
+            <div className="modal-content" onClick={handleContentClick}>
+              <h3>{user ? "Sửa người dùng" : "Thêm người dùng"}</h3>
+
+              <label>Họ tên *</label>
+              <input
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                placeholder="Nhập họ tên"
+              />
+              {errors.name && <p className="error">{errors.name}</p>}
+
+              <label>Tuổi *</label>
+              <input
+                name="age"
+                type="number"
+                value={formData.age}
+                onChange={handleChange}
+                placeholder="Nhập tuổi"
+              />
+              {errors.age && <p className="error">{errors.age}</p>}
+
+              <label>Email *</label>
+              <input
+                name="email"
+                type="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Nhập email"
+              />
+              {errors.email && <p className="error">{errors.email}</p>}
+
+              <label>Địa chỉ</label>
+              <input
+                name="address"
+                value={formData.address}
+                onChange={handleChange}
+                placeholder="Nhập địa chỉ (tùy chọn)"
+              />
+
+              <div className="modal-actions">
+                <button onClick={handleSubmit}>Lưu</button>
+                <button onClick={onClose}>Hủy</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // Pagination Component
+      function Pagination({
+        page,
+        totalPages,
+        limit,
+        onPageChange,
+        onLimitChange,
+      }) {
+        const handlePrev = () => {
+          if (page > 1) onPageChange(page - 1);
+        };
+
+        const handleNext = () => {
+          if (totalPages > 0 && page < totalPages) {
+            onPageChange(page + 1);
+          }
+        };
+
+        return (
+          <div className="pagination">
+            <div>
+              Hiển thị:{" "}
+              <select
+                value={limit}
+                onChange={(e) => onLimitChange(Number(e.target.value))}
+              >
+                <option value="3">3</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>{" "}
+              dòng/trang
+            </div>
+
+            <div>
+              <button onClick={handlePrev} disabled={page <= 1}>
+                Prev
+              </button>
+              <span style={{ margin: "0 15px" }}>
+                Trang {page}/{totalPages || 1}
+              </span>
+              <button
+                onClick={handleNext}
+                disabled={page >= totalPages || totalPages === 0}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // UserTable Component
+      function UserTable({ users, page, limit, onEdit, onDelete }) {
+        // Tính STT bắt đầu của trang hiện tại
+        const startIndex = (page - 1) * limit;
+
+        const handleDelete = (id, name) => {
+          if (window.confirm(`Bạn có chắc muốn xóa "${name}"?`)) {
+            onDelete(id);
+          }
+        };
+
+        return (
+          <table>
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Họ tên</th>
+                <th>Tuổi</th>
+                <th>Email</th>
+                <th>Địa chỉ</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.length === 0 ? (
+                <tr>
+                  <td colSpan="6" style={{ textAlign: "center" }}>
+                    Không có dữ liệu
+                  </td>
+                </tr>
+              ) : (
+                users.map((user, index) => (
+                  <tr key={user._id}>
+                    {/* STT tăng theo page */}
+                    <td>{startIndex + index + 1}</td>
+                    <td>{user.name}</td>
+                    <td>{user.age}</td>
+                    <td>{user.email}</td>
+                    <td>{user.address || "-"}</td>
+                    <td>
+                      <button className="edit-btn" onClick={() => onEdit(user)}>
+                        Sửa
+                      </button>
+                      <button
+                        className="delete-btn"
+                        onClick={() => handleDelete(user._id, user.name)}
+                      >
+                        Xóa
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        );
+      }
+
+      // SearchBar Component với Debounce
+      function SearchBar({ value, onChange }) {
+        const [searchInput, setSearchInput] = React.useState(value || "");
+
+        // Debounce: đợi 300ms
+        React.useEffect(() => {
+          const timer = setTimeout(() => {
+            onChange(searchInput);
+          }, 300);
+
+          return () => clearTimeout(timer);
+        }, [searchInput]);
+
+        return (
+          <div className="search-bar">
+            <input
+              type="text"
+              placeholder="Tìm theo tên, email, địa chỉ..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </div>
+        );
+      }
+
+      // App Component
+      function App() {
+        // State
+        const [users, setUsers] = React.useState([]);
+        const [page, setPage] = React.useState(1);
+        const [limit, setLimit] = React.useState(5);
+        const [search, setSearch] = React.useState("");
+        const [total, setTotal] = React.useState(0);
+        const [totalPages, setTotalPages] = React.useState(0);
+        const [showModal, setShowModal] = React.useState(false);
+        const [editingUser, setEditingUser] = React.useState(null);
+
+        const BASE_URL = "http://localhost:3001/api/users";
+
+        const fetchUsers = React.useCallback(() => {
+          const url = `${BASE_URL}?page=${page}&limit=${limit}&search=${encodeURIComponent(
+            search
+          )}`;
+
+          fetch(url)
+            .then(async (res) => {
+              const data = await res.json();
+
+              // Xử lý lỗi theo status code
+              if (!res.ok) {
+                if (res.status === 500) {
+                  throw new Error(
+                    `Lỗi server: ${data.error || "Vui lòng thử lại sau"}`
+                  );
+                } else if (res.status === 400) {
+                  throw new Error(
+                    `Lỗi yêu cầu: ${data.error || "Dữ liệu không hợp lệ"}`
+                  );
+                } else {
+                  throw new Error(
+                    `Lỗi ${res.status}: ${data.error || "Đã xảy ra lỗi"}`
+                  );
+                }
+              }
+
+              setUsers(data.data || []);
+              setTotal(data.total || 0);
+              setTotalPages(data.totalPages || 1);
+            })
+            .catch((err) => {
+              console.error("Fetch error:", err);
+              alert("Lỗi khi lấy dữ liệu: " + err.message);
+            });
+        }, [page, limit, search]);
+
+        React.useEffect(() => {
+          fetchUsers();
+        }, [fetchUsers]);
+
+        const deleteUser = (id) => {
+          fetch(`${BASE_URL}/${id}`, {
+            method: "DELETE",
+          })
+            .then(async (res) => {
+              const data = await res.json();
+
+              // Xử lý lỗi chi tiết
+              if (!res.ok) {
+                if (res.status === 404) {
+                  throw new Error("Không tìm thấy người dùng");
+                } else if (res.status === 400) {
+                  throw new Error(
+                    `Lỗi xóa: ${data.error || "ID không hợp lệ"}`
+                  );
+                } else if (res.status === 500) {
+                  throw new Error(
+                    `Lỗi server: ${data.error || "Vui lòng thử lại sau"}`
+                  );
+                } else {
+                  throw new Error(
+                    `Lỗi ${res.status}: ${data.error || "Đã xảy ra lỗi"}`
+                  );
+                }
+              }
+
+              alert(data.message || "Xóa thành công");
+              fetchUsers();
+            })
+            .catch((err) => {
+              console.error("Delete error:", err);
+              alert(err.message);
+            });
+        };
+
+        // Khi đổi limit thì reset về page 1
+        const handleLimitChange = (newLimit) => {
+          setLimit(newLimit);
+          setPage(1);
+        };
+
+        // Khi đổi search về page 1
+        const handleSearchChange = (value) => {
+          setSearch(value);
+          setPage(1);
+        };
+
+        return (
+          <div className="container">
+            <h1>Quản lý Người dùng</h1>
+
+            <div className="top-bar">
+              <SearchBar value={search} onChange={handleSearchChange} />
+              <button
+                onClick={() => {
+                  setEditingUser(null);
+                  setShowModal(true);
+                }}
+              >
+                + Thêm người dùng
+              </button>
+            </div>
+
+            <UserTable
+              users={users}
+              page={page}
+              limit={limit}
+              onEdit={(user) => {
+                setEditingUser(user);
+                setShowModal(true);
+              }}
+              onDelete={deleteUser}
+            />
+
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              limit={limit}
+              onPageChange={setPage}
+              onLimitChange={handleLimitChange}
+            />
+
+            {showModal && (
+              <UserModal
+                user={editingUser}
+                onClose={() => setShowModal(false)}
+                onSave={() => {
+                  fetchUsers();
+                  setShowModal(false);
+                }}
+              />
+            )}
+          </div>
+        );
+      }
+
+      // Render App
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
